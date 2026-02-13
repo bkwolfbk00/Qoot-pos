@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>QOOT POS - مدير المتجر</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        body { font-family: 'Cairo', sans-serif; background-color: #f8fafc; overflow-x: hidden; }
+        .tab-content { display: none; }
+        .active-tab { display: block; animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .nav-active { color: #c1272d; border-top: 3px solid #c1272d; background: #fff5f5; }
+        .profit-badge { background: linear-gradient(135deg, #006233, #004d28); color: white; padding: 4px 12px; border-radius: 12px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 10px rgba(0, 98, 51, 0.2); }
+    </style>
+</head>
+<body class="pb-24 text-gray-800">
+
+    <header class="bg-white shadow-md p-4 sticky top-0 z-50 flex justify-between items-center border-b">
+        <div class="flex items-center gap-3">
+            <button onclick="shareApp()" class="w-10 h-10 bg-green-50 text-green-600 rounded-full flex items-center justify-center shadow-sm active:scale-90 transition-transform">
+                <i class="fab fa-whatsapp text-xl"></i>
+            </button>
+            <h1 id="page-title" class="font-bold text-red-700 text-lg tracking-tight">QOOT POS</h1>
+        </div>
+        <div class="flex flex-col items-end">
+            <span class="text-[10px] text-gray-400 mb-1">ربح اليوم:</span>
+            <div id="top-profit-badge" class="profit-badge">0.00 <small>DH</small></div>
+        </div>
+    </header>
+
+    <main class="p-4">
+        <section id="tab-sales" class="tab-content active-tab">
+            <div class="relative mb-4">
+                <i class="fas fa-search absolute right-3 top-4 text-gray-400"></i>
+                <input type="text" id="saleSearch" onkeyup="renderSalesGrid()" placeholder="قلب على سلعة..." class="w-full p-3 pr-10 rounded-2xl border-none shadow-sm bg-white outline-none focus:ring-2 focus:ring-red-400">
+            </div>
+            <div id="sales-grid" class="grid grid-cols-2 gap-3"></div>
+        </section>
+
+        <section id="tab-inventory" class="tab-content">
+            <div id="inventory-form" class="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 mb-6">
+                <h3 id="inv-mode-title" class="font-bold mb-4 text-gray-700 underline decoration-red-500">📦 إضافة سلعة</h3>
+                <input type="hidden" id="edit-id">
+                <div class="space-y-3">
+                    <input id="inv-name" type="text" placeholder="سمية المنتج" class="w-full p-3 bg-gray-50 rounded-xl border-none">
+                    <div class="flex gap-2">
+                        <input id="inv-price" type="number" placeholder="تمن البيع" class="w-1/2 p-3 bg-gray-50 rounded-xl border-none text-red-600 font-bold">
+                        <input id="inv-cost" type="number" placeholder="تمن الشراء" class="w-1/2 p-3 bg-gray-50 rounded-xl border-none">
+                    </div>
+                    <input id="inv-qty" type="number" placeholder="الكمية" class="w-full p-3 bg-gray-50 rounded-xl border-none">
+                    <input id="inv-img" type="file" accept="image/*" class="text-xs">
+                    <button onclick="saveToInventory()" id="main-inv-btn" class="w-full bg-red-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-red-200">تنزيل المنتج</button>
+                    <button id="cancel-edit-btn" onclick="clearInvForm()" class="hidden w-full bg-gray-200 text-gray-600 py-2 rounded-xl">إلغاء</button>
+                </div>
+            </div>
+            <div id="inventory-list" class="space-y-2"></div>
+        </section>
+
+        <section id="tab-finance" class="tab-content">
+            <div class="grid grid-cols-1 gap-4 mb-6">
+                <div class="bg-white p-5 rounded-3xl shadow-sm border-r-8 border-green-600">
+                    <p class="text-gray-400 text-xs uppercase tracking-wider">صافي ربح اليوم</p>
+                    <h2 id="stats-profit" class="text-3xl font-black text-green-700 tracking-tight">0.00</h2>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border-r-8 border-red-600">
+                    <p class="text-gray-400 text-xs uppercase tracking-wider">ربح الشهر الحالي</p>
+                    <h2 id="stats-monthly-profit" class="text-3xl font-black text-red-700 tracking-tight">0.00</h2>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border-r-8 border-yellow-500">
+                    <p class="text-gray-400 text-xs uppercase tracking-wider">رأس المال (Stock)</p>
+                    <h2 id="stats-capital" class="text-xl font-bold text-gray-700">0.00</h2>
+                </div>
+            </div>
+            <div class="bg-white p-5 rounded-3xl shadow-sm">
+                <h4 class="font-bold mb-4 flex justify-between text-sm">تاريخ المبيعات <button onclick="clearLogs()" class="text-red-400 text-xs">مسح</button></h4>
+                <div id="finance-logs" class="space-y-3 text-[11px]"></div>
+            </div>
+        </section>
+
+        <section id="tab-debts" class="tab-content">
+            <div class="bg-white p-4 rounded-3xl shadow-sm mb-4">
+                <input id="cust-name" type="text" placeholder="سمية الكليان" class="w-full p-3 bg-gray-50 rounded-xl mb-3 border-none">
+                <button onclick="addCustomer()" class="w-full bg-red-600 text-white py-3 rounded-xl font-bold">زيادة كليان جديد</button>
+            </div>
+            <div id="customers-list" class="space-y-3"></div>
+        </section>
+    </main>
+
+    <div id="cart-bubble" onclick="toggleCartModal()" class="fixed bottom-24 left-6 bg-red-600 text-white w-14 h-14 rounded-full shadow-2xl flex items-center justify-center z-50 scale-0 transition-transform">
+        <i class="fas fa-shopping-basket text-xl"></i>
+        <span id="cart-count-badge" class="absolute -top-1 -right-1 bg-green-600 text-white text-[10px] w-6 h-6 flex items-center justify-center rounded-full border-2 border-white">0</span>
+    </div>
+
+    <div id="cart-modal" class="fixed inset-0 bg-black/60 z-[100] hidden backdrop-blur-sm flex items-end">
+        <div class="bg-white w-full rounded-t-[40px] p-8 shadow-2xl">
+            <div class="w-12 h-1 bg-gray-200 rounded-full mx-auto mb-6"></div>
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="font-bold text-xl text-gray-800">تفاصيل السلة</h3>
+                <button onclick="toggleCartModal()" class="text-gray-400 p-2"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div id="cart-items-list" class="max-h-52 overflow-y-auto mb-6 space-y-3 px-1"></div>
+            <div class="border-t pt-6">
+                <div class="flex justify-between text-2xl font-black mb-6">
+                    <span class="text-gray-400">المجموع:</span>
+                    <span id="cart-total-price" class="text-red-700">0.00</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="checkout('cash')" class="bg-green-600 text-white py-4 rounded-2xl font-bold flex flex-col items-center">
+                        <i class="fas fa-money-bill-wave mb-1"></i> خلص كاش
+                    </button>
+                    <button onclick="showDebtOptions()" class="bg-orange-500 text-white py-4 rounded-2xl font-bold flex flex-col items-center">
+                        <i class="fas fa-file-invoice-dollar mb-1"></i> كريدي
+                    </button>
+                </div>
+                <div id="debt-selection" class="hidden mt-4">
+                    <select id="debt-cust-id" class="w-full p-4 bg-gray-100 rounded-2xl mb-3 outline-none border-2 border-red-100"></select>
+                    <button onclick="checkout('credit')" class="w-full bg-red-700 text-white py-4 rounded-2xl font-bold">تأكيد الكريدي</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around items-center py-2 z-50 h-20 shadow-lg">
+        <button onclick="switchTab('sales', this)" class="nav-active flex flex-col items-center flex-1 py-2 rounded-xl transition-all">
+            <i class="fas fa-home"></i><span class="text-[10px] font-bold mt-1">الرئيسية</span>
+        </button>
+        <button onclick="switchTab('inventory', this)" class="text-gray-400 flex flex-col items-center flex-1 py-2">
+            <i class="fas fa-layer-group"></i><span class="text-[10px] font-bold mt-1">المخزون</span>
+        </button>
+        <button onclick="switchTab('finance', this)" class="text-gray-400 flex flex-col items-center flex-1 py-2">
+            <i class="fas fa-chart-line"></i><span class="text-[10px] font-bold mt-1">المالية</span>
+        </button>
+        <button onclick="switchTab('debts', this)" class="text-gray-400 flex flex-col items-center flex-1 py-2">
+            <i class="fas fa-users"></i><span class="text-[10px] font-bold mt-1">الكريدي</span>
+        </button>
+    </nav>
+
+    <script>
+        let db = JSON.parse(localStorage.getItem('qoot_pos_v4')) || { products: [], customers: [], logs: [] };
+        let cart = [];
+
+        function saveDB() {
+            localStorage.setItem('qoot_pos_v4', JSON.stringify(db));
+            updateTopProfit();
+        }
+
+        function shareApp() {
+            const appUrl = window.location.href;
+            const shareText = `🚀 جرب تطبيق QOOT POS لإدارة المحل والحسابات والكريدي بالدرهم المغربي! \nالرابط: ${appUrl}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank');
+        }
+
+        function updateTopProfit() {
+            const today = new Date().toLocaleDateString();
+            const todayProfit = db.logs
+                .filter(l => l.date === today && l.profit)
+                .reduce((s, l) => s + l.profit, 0);
+            document.getElementById('top-profit-badge').innerHTML = todayProfit.toFixed(2) + ' <small>DH</small>';
+        }
+
+        function switchTab(tabId, btn) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active-tab'));
+            document.getElementById('tab-' + tabId).classList.add('active-tab');
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active', 'text-gray-400'));
+            document.querySelectorAll('nav button').forEach(b => b.classList.add('text-gray-400'));
+            btn.classList.add('nav-active');
+            btn.classList.remove('text-gray-400');
+            renderAll();
+        }
+
+        function saveToInventory() {
+            const id = document.getElementById('edit-id').value;
+            const name = document.getElementById('inv-name').value;
+            const price = parseFloat(document.getElementById('inv-price').value);
+            const cost = parseFloat(document.getElementById('inv-cost').value);
+            const qty = parseInt(document.getElementById('inv-qty').value);
+            const imgFile = document.getElementById('inv-img').files[0];
+
+            if (!name || isNaN(price)) return alert("دخل المعلومات كاملة");
+
+            const finalize = (img) => {
+                if (id) {
+                    const idx = db.products.findIndex(p => p.id == id);
+                    db.products[idx] = { ...db.products[idx], name, price, cost, qty, img: img || db.products[idx].img };
+                } else {
+                    db.products.push({ id: Date.now(), name, price, cost, qty, img: img || 'https://via.placeholder.com/100' });
+                }
+                clearInvForm(); saveDB(); renderAll();
+            };
+
+            if (imgFile) {
+                const r = new FileReader(); r.onload = (e) => finalize(e.target.result); r.readAsDataURL(imgFile);
+            } else finalize();
+        }
+
+        function editItem(id) {
+            const p = db.products.find(x => x.id == id);
+            document.getElementById('edit-id').value = p.id;
+            document.getElementById('inv-name').value = p.name;
+            document.getElementById('inv-price').value = p.price;
+            document.getElementById('inv-cost').value = p.cost;
+            document.getElementById('inv-qty').value = p.qty;
+            document.getElementById('inv-mode-title').innerText = "📝 تعديل السلعة";
+            document.getElementById('main-inv-btn').innerText = "تحديث الآن";
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        }
+
+        function clearInvForm() {
+            document.getElementById('edit-id').value = "";
+            document.getElementById('inv-name').value = "";
+            document.getElementById('inv-price').value = "";
+            document.getElementById('inv-cost').value = "";
+            document.getElementById('inv-qty').value = "";
+            document.getElementById('inv-img').value = "";
+            document.getElementById('inv-mode-title').innerText = "📦 إضافة سلعة";
+            document.getElementById('main-inv-btn').innerText = "حفظ المنتج";
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+        }
+
+        function addToCart(pid) {
+            const p = db.products.find(x => x.id === pid);
+            if (p.qty <= 0) return alert("سالينا هاد السلعة!");
+            const exists = cart.find(c => c.id === pid);
+            if (exists) exists.q++; else cart.push({ ...p, q: 1 });
+            renderCartUI();
+            document.getElementById('cart-bubble').classList.remove('scale-0');
+        }
+
+        function renderCartUI() {
+            let total = 0;
+            document.getElementById('cart-items-list').innerHTML = cart.map(i => {
+                total += i.price * i.q;
+                return `<div class="flex justify-between bg-gray-50 p-3 rounded-2xl items-center shadow-sm">
+                    <span class="font-bold text-sm text-gray-700">${i.name}</span>
+                    <div class="flex items-center gap-3">
+                        <button onclick="updateQty(${i.id}, -1)" class="w-8 h-8 bg-white shadow rounded-full text-red-500 font-bold">-</button>
+                        <span class="font-bold text-red-700">${i.q}</span>
+                        <button onclick="updateQty(${i.id}, 1)" class="w-8 h-8 bg-white shadow rounded-full text-green-600 font-bold">+</button>
+                    </div>
+                </div>`;
+            }).join('');
+            document.getElementById('cart-total-price').innerText = total.toFixed(2) + " DH";
+            document.getElementById('cart-count-badge').innerText = cart.length;
+        }
+
+        function updateQty(id, d) {
+            const item = cart.find(i => i.id === id); item.q += d;
+            if (item.q <= 0) cart = cart.filter(i => i.id !== id);
+            if (cart.length === 0) { toggleCartModal(); document.getElementById('cart-bubble').classList.add('scale-0'); }
+            renderCartUI();
+        }
+
+        function checkout(type) {
+            if (cart.length === 0) return;
+            const total = cart.reduce((s, i) => s + (i.price * i.q), 0);
+            const profit = cart.reduce((s, i) => s + ((i.price - i.cost) * i.q), 0);
+            let customerName = "بيع كاش";
+
+            if (type === 'credit') {
+                const cid = document.getElementById('debt-cust-id').value;
+                if(!cid) return alert("ختار الكليان");
+                const cust = db.customers.find(c => c.id == cid);
+                cust.debt += total;
+                customerName = cust.name;
+            }
+
+            cart.forEach(item => {
+                const p = db.products.find(x => x.id === item.id);
+                p.qty -= item.q;
+            });
+
+            const now = new Date();
+            db.logs.push({
+                date: now.toLocaleDateString(),
+                month: now.getMonth() + 1,
+                year: now.getFullYear(),
+                time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                type: type === 'cash' ? 'كاش' : 'كريدي',
+                customer: customerName,
+                total,
+                profit
+            });
+
+            cart = []; toggleCartModal();
+            document.getElementById('cart-bubble').classList.add('scale-0');
+            saveDB(); renderAll();
+            alert("تمت العملية بنجاح في QOOT POS! ✅");
+        }
+
+        function renderAll() {
+            const q = document.getElementById('saleSearch').value.toLowerCase();
+            document.getElementById('sales-grid').innerHTML = db.products.filter(p => p.name.toLowerCase().includes(q)).map(p => `
+                <div onclick="addToCart(${p.id})" class="bg-white p-3 rounded-[25px] shadow-sm relative active:scale-95 transition-all border border-gray-100">
+                    <img src="${p.img}" class="h-28 w-full object-cover rounded-2xl mb-2">
+                    <p class="text-xs font-bold text-gray-700 truncate">${p.name}</p>
+                    <p class="text-red-700 font-black text-sm">${p.price} DH</p>
+                    <span class="absolute top-2 right-2 bg-white/90 backdrop-blur px-2 py-0.5 rounded-full text-[9px] font-bold">Stock: ${p.qty}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('inventory-list').innerHTML = db.products.map(p => `
+                <div class="bg-white p-4 rounded-2xl flex justify-between items-center shadow-sm">
+                    <div class="flex gap-3">
+                        <img src="${p.img}" class="w-12 h-12 rounded-xl object-cover">
+                        <div><p class="font-bold text-sm text-gray-800">${p.name}</p><p class="text-[10px] text-gray-400 font-bold">الربح: ${p.price - p.cost} DH</p></div>
+                    </div>
+                    <button onclick="editItem(${p.id})" class="text-red-600 bg-red-50 px-4 py-2 rounded-xl text-xs font-bold">تعديل</button>
+                </div>
+            `).join('');
+
+            const today = new Date().toLocaleDateString();
+            const currMonth = new Date().getMonth() + 1;
+            const todayProfit = db.logs.filter(l => l.date === today).reduce((s, l) => s + (l.profit || 0), 0);
+            const monthlyProfit = db.logs.filter(l => l.month === currMonth).reduce((s, l) => s + (l.profit || 0), 0);
+            const capital = db.products.reduce((s, p) => s + (p.cost * p.qty), 0);
+
+            document.getElementById('stats-profit').innerText = todayProfit.toFixed(2) + " DH";
+            document.getElementById('stats-monthly-profit').innerText = monthlyProfit.toFixed(2) + " DH";
+            document.getElementById('stats-capital').innerText = capital.toFixed(2) + " DH";
+
+            document.getElementById('finance-logs').innerHTML = db.logs.slice(-15).reverse().map(l => `
+                <div class="flex justify-between items-center p-2 bg-gray-50 rounded-lg mb-1">
+                    <span>${l.time} - ${l.customer}</span>
+                    <span class="font-bold text-red-700">${l.total} DH</span>
+                </div>
+            `).join('');
+
+            document.getElementById('customers-list').innerHTML = db.customers.map(c => `
+                <div class="bg-white p-4 rounded-2xl flex justify-between items-center border-r-4 border-red-600 shadow-sm">
+                    <div><p class="font-bold text-sm">${c.name}</p><p class="text-red-700 font-black">الكريدي: ${c.debt.toFixed(2)} DH</p></div>
+                    <button onclick="payDebt(${c.id})" class="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-bold">خلص</button>
+                </div>
+            `).join('');
+            
+            updateTopProfit();
+        }
+
+        function toggleCartModal() { document.getElementById('cart-modal').classList.toggle('hidden'); }
+        function showDebtOptions() {
+            document.getElementById('debt-selection').classList.toggle('hidden');
+            const sel = document.getElementById('debt-cust-id');
+            sel.innerHTML = `<option value="">ختار الكليان...</option>` + db.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        }
+        function addCustomer() {
+            const name = document.getElementById('cust-name').value;
+            if (name) { db.customers.push({ id: Date.now(), name, debt: 0 }); saveDB(); renderAll(); document.getElementById('cust-name').value = ""; }
+        }
+        function payDebt(id) {
+            const val = parseFloat(prompt("شحال خلص الكليان؟ (DH)"));
+            if (val) { const c = db.customers.find(x => x.id === id); c.debt -= val; saveDB(); renderAll(); }
+        }
+        function clearLogs() { if(confirm("تمسح التاريخ؟")) { db.logs = []; saveDB(); renderAll(); } }
+
+        window.onload = renderAll;
+    </script>
+</body>
+</html>
+
